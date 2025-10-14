@@ -14,30 +14,46 @@
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
-    <body class="font-sans antialiased">
-        <div class="min-h-screen bg-gray-100">
-            @include('layouts.navigation')
+    <body class="font-sans antialiased bg-gray-50">
+    <div class="min-h-screen flex flex-col">
+        <!-- 🔹 Barra superior moderna -->
+        <header class="bg-white shadow-sm border-b border-gray-200">
+            <div class="max-w-7xl mx-auto px-6 py-3 flex justify-between items-center">
+                <!-- Logo + título -->
+                <div class="flex items-center gap-3">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                         stroke-width="1.5" stroke="currentColor" class="w-6 h-6 text-gray-700">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                              d="M3 13.125C3 12.504 3.504 12 4.125 12h15.75c.621 0 1.125.504 1.125 1.125v6.75A2.625 2.625 0 0118.375 22.5H5.625A2.625 2.625 0 013 19.875v-6.75zM8.25 9.375v-1.5a3.75 3.75 0 117.5 0v1.5" />
+                    </svg>
+                    <h1 class="text-lg font-semibold text-gray-800">FinAnalyzer</h1>
+                    <span class="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">Painel de Estratégias</span>
+                </div>
 
-            <!-- Page Heading -->
-            @isset($header)
-                <header class="bg-white shadow">
-                    <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
-                        {{ $header }}
-                    </div>
-                </header>
-            @endisset
+                <!-- Usuário logado -->
+                <div class="flex items-center gap-3">
+                    <span class="text-sm text-gray-600">{{ Auth::user()->name ?? 'Usuário' }}</span>
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button type="submit" class="text-sm text-gray-500 hover:text-gray-900 transition">
+                            Sair
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </header>
 
-            <!-- Page Content -->
-            <main>
-                @hasSection('content')
-                    @yield('content')      {{-- para páginas que usam @extends/@section --}}
-                @else
-                    {{ $slot ?? '' }}      {{-- para páginas que usam <x-app-layout> --}}
-                @endif
-            </main>
+        <!-- 🔹 Conteúdo principal -->
+        <main class="flex-1">
+            @hasSection('content')
+                @yield('content')
+            @else
+                {{ $slot ?? '' }}
+            @endif
+        </main>
 
-            @stack('modals')
-            @stack('scripts')
-        </div>
+        @stack('modals')
+        @stack('scripts')
+    </div>
     </body>
 </html>

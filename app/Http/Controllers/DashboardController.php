@@ -123,22 +123,32 @@ class DashboardController extends Controller
         $aprovadosDTO = array_map(fn ($arr) => new MetricaTickerDTO($arr), $aprovadosArr);
 
         // ⚠️ Aviso caso algum ativo não tenha dados
-        if (!empty($semDados)) {
-            session()->flash(
-                'alert',
-                '⚠️ Sem dados disponíveis para: ' . implode(', ', $semDados) . '. Verifique o período ou o ticker.'
-            );
+        try {
+            $qtde = $this->importador->importar($t, $ini, $fim);
+            if ($qtde === 0) {
+                $semDados[] = $t;
+            }
+        } catch (\Throwable $e) {
+            $semDados[] = $t;
+            \Log::warning("Erro ao importar {$t}: " . $e->getMessage());
         }
 
         // 🔹 Salva métricas e KPIs para exportação posterior
         session([
             'metricas' => $linhas,
             'kpis'     => $kpis,
+            'ultimo_filtro' => [
+                'lado'        => $data['lado'],
+                'x_percent'   => $x,
+                'data_inicio' => $ini->toDateString(),
+                'data_fim'    => $fim->toDateString(),
+                'tickers'     => implode(',', $tickers),
+            ],
         ]);
 
         return view('dashboard.index', [
-            'ativos' => $this->listarAtivos(),
-            'filtros' => [
+            'ativos'   => $this->listarAtivos(),
+            'filtros'  => [
                 'lado'        => $data['lado'],
                 'x_percent'   => $x,
                 'data_inicio' => $ini->toDateString(),
@@ -147,7 +157,7 @@ class DashboardController extends Controller
             ],
             'kpis'      => $kpis,
             'metricas'  => $linhas,
-            'aprovados' => $aprovadosDTO,
+            'aprovados' => array_map(fn ($arr) => new MetricaTickerDTO($arr), $aprovadosArr),
         ]);
     }
 
@@ -181,9 +191,31 @@ class DashboardController extends Controller
         return $pdf->download('analise-financeira.pdf');
     }
 
-    /**
-     * Normaliza o ticker (adiciona .SA se faltar)
-     */
+    public function sincronizarAtivos()
+    {
+        try {
+            // ✅ Lista base de tickers para sincronizar
+            $tickers = ['PETR4', 'VALE3', 'ELET3', 'BBAS3', 'ITUB4', 'BBDC4', 'WEGE3', 'ABEV3', 'CCRO3', 'RDOR3', 'SBSP3'];
+
+            $inicio = now()->subMonths(6); // últimos 6 meses
+            $fim = now();
+
+            $total = 0;
+
+            foreach ($tickers as $t) {
+                $total += $this->importador->importar($t, $inicio, $fim);
+            }
+
+            return redirect()
+                ->route('dashboard.index')
+                ->with('ok', "✅ Sincronização concluída com {$total} registros atualizados!");
+        } catch (\Throwable $e) {
+            return redirect()
+                ->route('dashboard.index')
+                ->with('alert', '❌ Erro ao sincronizar ativos: ' . $e->getMessage());
+        }
+    }
+
     private function normalizarTicker(string $t): string
     {
         $t = strtoupper(trim($t));
