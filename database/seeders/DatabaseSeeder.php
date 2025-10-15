@@ -17,11 +17,15 @@ class DatabaseSeeder extends Seeder
         // User::factory(10)->create();
 
         User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-            'password' => Hash::make('123456'), // 👈 senha simples de 1 a 6
+            'name' => 'Wagner',
+            'email' => 'wagner@oninfo.net',
+            'password' => Hash::make('123456'),
         ]);
 
         $this->call(CriteriosEntradaSeeder::class);
+        $this->call(ImportarAtivosSeeder::class);
+        $this->call(SerieTesteHistoricoSeeder::class);
+
+
     }
 }
