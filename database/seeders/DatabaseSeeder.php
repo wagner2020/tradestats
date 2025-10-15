@@ -22,9 +22,9 @@ class DatabaseSeeder extends Seeder
             'password' => Hash::make('123456'),
         ]);
 
-        $this->call(CriteriosEntradaSeeder::class);
-        $this->call(ImportarAtivosSeeder::class);
-        $this->call(SerieTesteHistoricoSeeder::class);
+//        $this->call(CriteriosEntradaSeeder::class);
+//        $this->call(ImportarAtivosSeeder::class);
+//        $this->call(SerieTesteHistoricoSeeder::class);
 
 
     }
