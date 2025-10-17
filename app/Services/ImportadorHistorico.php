@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\HistoricoPreco;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 
 class ImportadorHistorico
 {
@@ -71,5 +72,19 @@ class ImportadorHistorico
         $ticker = strtoupper(trim($ticker));
         if (str_contains($ticker, '.')) return $ticker;
         return $ticker . (config('financas.exchanges.b3', '.SA'));
+    }
+
+    public function listarTickers(): array
+    {
+        $res = Http::get('https://brapi.dev/api/available');
+        $tickers = $res->json()['stocks'] ?? [];
+
+        // Remove tickers que terminam com 11, 34 ou F
+        $filtrados = array_filter($tickers, function ($t) {
+            return !preg_match('/(11|34|F)$/', $t);
+        });
+
+        // Reindexa o array para evitar buracos nas chaves
+        return array_values($filtrados);
     }
 }

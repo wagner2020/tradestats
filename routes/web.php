@@ -14,16 +14,18 @@ Route::get('/', function () {
 Route::middleware(['auth', 'verified'])->group(function () {
 
     // Rota principal do dashboard
-    Route::get('/dashboard', [DashboardController::class, 'index'])
-        ->name('dashboard.index');
+
 
     // Alias exigido pelo fluxo de login: Route('dashboard')
     Route::get('/dash', fn () => redirect()->route('dashboard.index'))
         ->name('dashboard');
 
     // Processamento dos filtros (POST)
-    Route::post('/dashboard', [DashboardController::class, 'processar'])
+    Route::post('/dashboard/processar', [DashboardController::class, 'processar'])
         ->name('dashboard.processar');
+
+    Route::get('/dashboard', [DashboardController::class, 'index'])
+        ->name('dashboard.index');
 
     // Atualização dos critérios globais
     Route::post('/criterios', [DashboardController::class, 'update'])

@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\DTOs\MetricaTickerDTO;
 use App\Http\Requests\AplicarFiltroRequest;
 use App\Http\Requests\AtualizarCriteriosRequest;
+use App\Models\Ativo;
+use App\Models\Ativos;
 use App\Models\CriterioEntrada;
 use App\Models\HistoricoPreco;
 use App\Services\AvaliadorCriterios;
@@ -13,6 +15,7 @@ use App\Services\ImportadorHistorico;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 
 class DashboardController extends Controller
 {
@@ -22,9 +25,6 @@ class DashboardController extends Controller
         private readonly AvaliadorCriterios $avaliador,
     ) {}
 
-    /**
-     * Retorna lista de ativos disponíveis no banco
-     */
     private function listarAtivos(): array
     {
         $ativos = HistoricoPreco::query()
@@ -36,51 +36,58 @@ class DashboardController extends Controller
 
         return !empty($ativos)
             ? $ativos
-            : ['PETR4', 'VALE3', 'ELET3', 'ITUB4', 'BBAS3'];
+            : Ativos::tickersHabilitadosCached();
     }
 
-    /**
-     * Página inicial do dashboard
-     */
-    public function index(Request $r)
+    public function index()
     {
+        $filtros = session('ultimo_filtro', [
+            'lado'        => 'COMPRA',
+            'x_percent'   => 2.0,
+            'data_inicio' => now()->subMonths(6)->toDateString(),
+            'data_fim'    => now()->toDateString(),
+            'tickers'     => '',
+        ]);
+
         return view('dashboard.index', [
-            'ativos'  => $this->listarAtivos(),
-            'filtros' => [
-                'lado'        => 'COMPRA',
-                'x_percent'   => 5.0,
-                'data_inicio' => now()->subMonth()->toDateString(),
-                'data_fim'    => now()->toDateString(),
-                'tickers'     => '',
-            ],
-            'kpis'      => [],
-            'metricas'  => [],
-            'aprovados' => [],
+            'ativos'              => $this->listarAtivos(),
+            'filtros'             => $filtros,
+            'kpis'                => session('kpis', []),
+            'metricas'            => session('metricas', []),
+            'aprovados'           => session('aprovados', []),
+            'criterio'            => CriterioEntrada::global(),
+            'semDados'            => session('sem_dados', []),
+            'tickersSelecionados' => session('tickersSelecionados', []),
         ]);
     }
 
     /**
      * Processa filtros, importa dados e calcula métricas
      */
-    public function processar(AplicarFiltroRequest $r)
+    public function processar(Request $r)
     {
-        $data    = $r->validated();
-        $tickers = $data['tickers'];
-        $ini     = Carbon::parse($data['data_inicio']);
-        $fim     = Carbon::parse($data['data_fim']);
-        $x       = (float) $data['x_percent'];
+        $ini = Carbon::parse($r->input('data_inicio'));
+        $fim = Carbon::parse($r->input('data_fim'));
+        $x   = (float) $r->input('x_percent');
 
-        $semDados = [];
-
-        // 1) Importar histórico
-        foreach ($tickers as $t) {
-            $qtde = $this->importador->importar($t, $ini, $fim);
-            if ($qtde === 0) {
-                $semDados[] = $t;
-            }
+        // --- tickers: aceita array ou string "PETR4.SA,VALE3.SA"
+        $tickersReq = $r->input('tickers');
+        if (empty($tickersReq)) {
+            $tickers = $this->resolverTickers($r);
+        } else {
+            $tickers = is_array($tickersReq)
+                ? $tickersReq
+                : array_filter(array_map('trim', explode(',', $tickersReq)));
         }
 
-        // 2) Calcular métricas
+        // --- importar histórico
+        $semDados = [];
+        foreach ($tickers as $t) {
+            $qtde = $this->importador->importar($t, $ini, $fim);
+            if ($qtde === 0) { $semDados[] = $t; }
+        }
+
+        // --- calcular métricas por ticker
         $linhas = [];
         foreach ($tickers as $t) {
             $volMedio = $this->calc->volumeMedio($t, $ini, $fim);
@@ -99,83 +106,107 @@ class DashboardController extends Controller
                 'ganhoMax'         => $sim['ganhoMax'],
                 'ganhoMedio'       => $sim['ganhoMedio'],
                 'volumeMedio'      => $volMedio,
+
             ]);
         }
 
-        // 3) Aplicar critérios
+        // --- aplicar critérios
         $criterios    = CriterioEntrada::global();
         $aprovadosArr = $this->avaliador->apply(
             $criterios,
             array_map(fn (MetricaTickerDTO $d) => $d->toArray(), $linhas)
         );
-
-        // 4) KPIs
-        $total = count($linhas);
-        $aprov = count($aprovadosArr);
-        $kpis  = [
-            'tickers_processados' => $total,
-            'aprovados'           => $aprov,
-            'taxa_aprovacao'      => $total ? round($aprov / $total * 100, 2) : 0.0,
-            'melhor_ganho'        => $total ? round(max(array_map(fn ($d) => $d->ganhoPercent, $linhas)), 4) : 0.0,
-            'pior_perda'          => $total ? round(min(array_map(fn ($d) => $d->perdaPercent, $linhas)), 4) : 0.0,
-        ];
-
         $aprovadosDTO = array_map(fn ($arr) => new MetricaTickerDTO($arr), $aprovadosArr);
 
-        // ⚠️ Aviso caso algum ativo não tenha dados
-        try {
-            $qtde = $this->importador->importar($t, $ini, $fim);
-            if ($qtde === 0) {
-                $semDados[] = $t;
-            }
-        } catch (\Throwable $e) {
-            $semDados[] = $t;
-            \Log::warning("Erro ao importar {$t}: " . $e->getMessage());
-        }
+        // --- helpers
+        $avg = function (array $values): float {
+            $values = array_values(array_filter($values, static fn($v) => $v !== null));
+            $n = count($values);
+            return $n ? array_sum($values) / $n : 0.0;
+        };
+        $round = fn($v, $p = 2) => round((float)$v, $p);
 
-        // 🔹 Salva métricas e KPIs para exportação posterior
+        // --- KPIs corretos p/ os cards do topo
+        $total = count($linhas);
+        $kpis = [
+            'tickers_processados' => $total,
+            'aprovados'           => count($aprovadosArr),
+            'taxa_aprovacao'      => $total ? $round(count($aprovadosArr) / $total * 100, 2) : 0.0,
+
+            // Cards solicitados:
+            'ganho_medio'         => $round($avg(array_map(fn($d) => $d->ganhoMedio, $linhas)), 2),
+            'resultado_medio'     => $round($avg(array_map(fn($d) => $d->resultadoPercent, $linhas)), 2),
+            'volume_medio'        => (int) round($avg(array_map(fn($d) => $d->volumeMedio, $linhas))),
+
+            // Mantidos caso use em outros lugares (extremos):
+            'melhor_ganho'        => $total ? $round(max(array_map(fn($d) => $d->ganhoPercent, $linhas)), 4) : 0.0,
+            'pior_perda'          => $total ? $round(min(array_map(fn($d) => $d->perdaPercent, $linhas)), 4) : 0.0,
+        ];
+
+        // --- persistência p/ export/voltar filtros
         session([
-            'metricas' => $linhas,
-            'kpis'     => $kpis,
-            'ultimo_filtro' => [
-                'lado'        => $data['lado'],
-                'x_percent'   => $x,
+            'metricas'       => $linhas,
+            'kpis'           => $kpis,
+            'aprovados'      => $aprovadosDTO,
+            'sem_dados'      => $semDados,
+            'ultimo_filtro'  => [
+                'lado'        => $r->input('lado'),
+                'x_percent'   => (float) $r->input('x_percent'),
                 'data_inicio' => $ini->toDateString(),
                 'data_fim'    => $fim->toDateString(),
                 'tickers'     => implode(',', $tickers),
             ],
+            'tickersSelecionados' => $tickers, // manter seleção no multiselect
         ]);
 
-        return view('dashboard.index', [
-            'ativos'   => $this->listarAtivos(),
-            'filtros'  => [
-                'lado'        => $data['lado'],
-                'x_percent'   => $x,
-                'data_inicio' => $ini->toDateString(),
-                'data_fim'    => $fim->toDateString(),
-                'tickers'     => implode(',', $tickers),
-            ],
-            'kpis'      => $kpis,
-            'metricas'  => $linhas,
-            'aprovados' => array_map(fn ($arr) => new MetricaTickerDTO($arr), $aprovadosArr),
-        ]);
+        return redirect()->route('dashboard.index');
     }
+
 
     /**
      * Atualiza critérios globais
      */
-    public function update(AtualizarCriteriosRequest $r)
+    public function update(Request $r)
     {
-        $dados    = $r->validated();
+        $dados = $r->validate([
+            'ganho_min_percent'       => ['required', 'numeric', 'between:0,100'],
+            'perda_max_percent'       => ['required', 'numeric', 'between:0,100'],
+            'ganho_medio_min_percent' => ['required', 'numeric', 'between:0,100'],
+            'trades_min'              => ['required', 'integer', 'min:1'],
+            'volume_medio_min'        => ['required', 'integer', 'min:0'],
+        ]);
+
         $criterio = CriterioEntrada::global();
         $criterio->update($dados);
 
         return redirect()->back()->with('ok', 'Critérios atualizados com sucesso!');
     }
 
-    /**
-     * Exporta o relatório em PDF
-     */
+    private function resolverTickers(Request $r): array
+    {
+        // Se seu form usa 'tickers' múltiplos:
+        $selecionados = collect($r->input('tickers', []))->filter()->map(fn($t) => strtoupper(trim($t)))->all();
+
+        if (!empty($selecionados)) {
+            return Ativos::habilitados()
+                ->whereIn('ticker', $selecionados)
+                ->orderBy('ticker')
+                ->pluck('ticker')
+                ->all();
+        }
+        return Ativos::tickersHabilitadosCached();
+    }
+
+    private function toSa(string $t): string
+    {
+        $t = strtoupper(trim($t));
+        if (str_contains($t, '.')) {
+            return $t;
+        }
+        return $t . (config('financas.exchanges.b3', '.SA'));
+    }
+
+
     public function exportarPDF(Request $request)
     {
         $metricas = session('metricas') ?? [];

@@ -18,14 +18,14 @@
             </h1>
 
             <div class="flex items-center gap-2">
-                <a href="{{ route('export.pdf') }}"
-                   class="px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-full hover:bg-gray-100 transition flex items-center gap-2">
-                    <span>📄</span> Exportar PDF
-                </a>
-                <a href="{{ route('export.csv') }}"
-                   class="px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-full hover:bg-gray-100 transition flex items-center gap-2">
-                    <span>📑</span> Exportar CSV
-                </a>
+{{--                <a href="{{ route('export.pdf') }}"--}}
+{{--                   class="px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-full hover:bg-gray-100 transition flex items-center gap-2">--}}
+{{--                    <span>📄</span> Exportar PDF--}}
+{{--                </a>--}}
+{{--                <a href="{{ route('export.csv') }}"--}}
+{{--                   class="px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-full hover:bg-gray-100 transition flex items-center gap-2">--}}
+{{--                    <span>📑</span> Exportar CSV--}}
+{{--                </a>--}}
             </div>
         </div>
 
@@ -48,11 +48,6 @@
                 <h2 class="text-lg font-semibold text-gray-800">Filtros</h2>
 
                 <div class="flex items-center gap-3">
-                    {{-- Selecionar Ativos (sincroniza com API e recarrega) --}}
-                    <a href="{{ route('ativos.sincronizar') }}"
-                       class="px-4 py-2 text-sm font-medium rounded-lg border border-gray-300 text-gray-700 bg-white hover:bg-gray-100 transition flex items-center gap-2">
-                        🔄 Selecionar Ativos
-                    </a>
 
                     {{-- Abre modal de critérios (evento oficial do Jetstream/Breeze) --}}
                     <button type="button" x-data @click="$dispatch('open-modal', 'criterios-modal')"
@@ -62,10 +57,9 @@
                 </div>
             </div>
 
-            <form method="POST" action="{{ route('dashboard.processar') }}" x-ref="form" class="space-y-4">
+            <form method="POST" x-ref="form" action="{{ route('dashboard.processar') }}" class="space-y-4">
                 @csrf
                 <input type="hidden" name="lado" id="lado" value="{{ $filtros['lado'] ?? 'COMPRA' }}">
-
                 {{-- Botões Compra / Venda --}}
                 <div class="flex gap-3">
                     <button type="button"
@@ -99,14 +93,17 @@
                         <input type="number" name="x_percent" step="0.01" value="{{ $filtros['x_percent'] }}"
                                class="w-full border-gray-300 rounded-lg" placeholder="2">
                     </div>
+                    @php
+                        // Normaliza a seleção (prioridade: var explícita -> old() -> filtros string)
+                        $selTickers = $tickersSelecionados
+                            ?? old('tickers', [])
+                            ?? (isset($filtros['tickers']) ? array_filter(array_map('trim', explode(',', $filtros['tickers']))) : []);
+                    @endphp
                     <div>
                         <label class="text-sm text-gray-600">Ativos (opcional)</label>
                         <select id="tickers" name="tickers[]" multiple class="w-full border-gray-300 rounded-lg">
-                            @php
-                                $tickersSelecionados = collect(explode(',', $filtros['tickers'] ?? ''))->filter()->map('trim')->toArray();
-                            @endphp
                             @foreach($ativos as $t)
-                                <option value="{{ $t }}" {{ in_array($t, $tickersSelecionados) ? 'selected' : '' }}>
+                                <option value="{{ $t }}" @selected(in_array($t, $selTickers, true))>
                                     {{ $t }}
                                 </option>
                             @endforeach
@@ -128,9 +125,9 @@
                 <x-kpi label="Ativos Aprovados" :valor="$kpis['aprovados'] ?? 0" :delta="+2" />
                 <x-kpi label="Taxa Média de Ganho" :valor="$kpis['melhor_ganho'] ?? 0" sufixo="%" :delta="+1.2" />
                 <x-kpi label="Resultado Médio" :valor="$kpis['resultado_medio'] ?? 0" sufixo="%" :delta="+12.79" />
-                <x-kpi label="Volume Médio" :valor="$kpis['volume_medio'] ?? 0" prefixo="R$" sufixo="k" :delta="+5" />
             </div>
         @endif
+
 
         {{-- Busca + Tabela (com filtro por ticker no front) --}}
         @if(!empty($metricas))
@@ -142,48 +139,52 @@
                     <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">🔎</span>
                 </div>
 
+                {{-- container com scroll --}}
                 <div class="overflow-x-auto">
-                    <table class="w-full text-sm text-left">
-                        <thead class="text-gray-500 border-b">
-                        <tr>
-                            <th class="py-2">Ação ⬍</th>
-                            <th class="py-2">Ganhos ⬍</th>
-                            <th class="py-2">Ganho (%) ⬍</th>
-                            <th class="py-2">Perdas ⬍</th>
-                            <th class="py-2">Perda (%) ⬍</th>
-                            <th class="py-2">Trades ⬍</th>
-                            <th class="py-2">Resultado (%) ⬍</th>
-                            <th class="py-2">Perda Máx (%) ⬍</th>
-                            <th class="py-2">Ganho Máx (%) ⬍</th>
-                            <th class="py-2">Ganho Médio (%) ⬍</th>
-                            <th class="py-2">Volume Médio ⬍</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        @foreach($metricas as $m)
-                            <tr class="border-t hover:bg-gray-50"
-                                x-show="!busca || '{{ $m->ticker }}'.toLowerCase().includes(busca.toLowerCase())">
-                                <td class="py-2 font-semibold">{{ $m->ticker }}</td>
-                                <td class="py-2">{{ $m->ganhos }}</td>
-                                <td class="py-2 text-green-600">{{ number_format($m->ganhoPercent, 2) }}%</td>
-                                <td class="py-2">{{ $m->perdas }}</td>
-                                <td class="py-2 text-red-600">{{ number_format($m->perdaPercent, 2) }}%</td>
-                                <td class="py-2">{{ $m->trades }}</td>
-                                <td class="py-2">{{ number_format($m->resultadoPercent, 2) }}%</td>
-                                <td class="py-2 text-red-600">{{ number_format($m->perdaMax, 2) }}%</td>
-                                <td class="py-2 text-green-600">{{ number_format($m->ganhoMax, 2) }}%</td>
-                                <td class="py-2">{{ number_format($m->ganhoMedio, 2) }}%</td>
-                                <td class="py-2">{{ number_format($m->volumeMedio, 0, ',', '.') }}</td>
+                    <div class="max-h-[550px] overflow-y-auto"> {{-- ajusta altura conforme sua página --}}
+                        <table class="w-full text-sm text-left border-collapse">
+                            <thead class="text-gray-500 border-b sticky top-0 bg-white z-10">
+                            <tr>
+                                <th class="py-2">Ação ⬍</th>
+                                <th class="py-2">Ganhos ⬍</th>
+                                <th class="py-2">Ganho (%) ⬍</th>
+                                <th class="py-2">Perdas ⬍</th>
+                                <th class="py-2">Perda (%) ⬍</th>
+                                <th class="py-2">Trades ⬍</th>
+                                <th class="py-2">Resultado (%) ⬍</th>
+                                <th class="py-2">Perda Máx (%) ⬍</th>
+                                <th class="py-2">Ganho Máx (%) ⬍</th>
+                                <th class="py-2">Ganho Médio (%) ⬍</th>
+                                <th class="py-2">Volume Médio ⬍</th>
                             </tr>
-                        @endforeach
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                            @foreach($metricas as $m)
+                                <tr class="border-t hover:bg-gray-50"
+                                    x-show="!busca || '{{ $m->ticker }}'.toLowerCase().includes(busca.toLowerCase())">
+                                    <td class="py-2 font-semibold">{{ $m->ticker }}</td>
+                                    <td class="py-2">{{ $m->ganhos }}</td>
+                                    <td class="py-2 text-green-600">{{ number_format($m->ganhoPercent, 2) }}%</td>
+                                    <td class="py-2">{{ $m->perdas }}</td>
+                                    <td class="py-2 text-red-600">{{ number_format($m->perdaPercent, 2) }}%</td>
+                                    <td class="py-2">{{ $m->trades }}</td>
+                                    <td class="py-2">{{ number_format($m->resultadoPercent, 2) }}%</td>
+                                    <td class="py-2 text-red-600">{{ number_format($m->perdaMax, 2) }}%</td>
+                                    <td class="py-2 text-green-600">{{ number_format($m->ganhoMax, 2) }}%</td>
+                                    <td class="py-2">{{ number_format($m->ganhoMedio, 2) }}%</td>
+                                    <td class="py-2">{{ number_format($m->volumeMedio, 0, ',', '.') }}</td>
+                                </tr>
+                            @endforeach
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
 
                 @if(empty($metricas))
                     <div class="text-center text-gray-500 py-6">Sem resultados para os filtros informados.</div>
                 @endif
             </div>
+
         @endif
 
         {{-- Modal de Critérios (evento open/close-modal) --}}
@@ -207,26 +208,35 @@
                         <div>
                             <label class="text-sm text-gray-600 font-medium">Ganho Mínimo (%)</label>
                             <input type="number" name="ganho_min_percent" step="0.01" required
+                                   value="{{ old('ganho_min_percent', optional($criterio)->ganho_min_percent) }}"
                                    class="w-full border-gray-300 rounded-lg shadow-sm focus:border-gray-900 focus:ring-gray-900">
                         </div>
+
                         <div>
                             <label class="text-sm text-gray-600 font-medium">Perda Máxima (%)</label>
                             <input type="number" name="perda_max_percent" step="0.01" required
+                                   value="{{ old('perda_max_percent', optional($criterio)->perda_max_percent) }}"
                                    class="w-full border-gray-300 rounded-lg shadow-sm focus:border-gray-900 focus:ring-gray-900">
                         </div>
+
                         <div>
                             <label class="text-sm text-gray-600 font-medium">Ganho Médio Mínimo (%)</label>
                             <input type="number" name="ganho_medio_min_percent" step="0.01" required
+                                   value="{{ old('ganho_medio_min_percent', optional($criterio)->ganho_medio_min_percent) }}"
                                    class="w-full border-gray-300 rounded-lg shadow-sm focus:border-gray-900 focus:ring-gray-900">
                         </div>
+
                         <div>
                             <label class="text-sm text-gray-600 font-medium">Trades Mínimos</label>
                             <input type="number" name="trades_min" required
+                                   value="{{ old('trades_min', optional($criterio)->trades_min) }}"
                                    class="w-full border-gray-300 rounded-lg shadow-sm focus:border-gray-900 focus:ring-gray-900">
                         </div>
+
                         <div class="md:col-span-2">
                             <label class="text-sm text-gray-600 font-medium">Volume Médio Mínimo</label>
                             <input type="number" name="volume_medio_min" required
+                                   value="{{ old('volume_medio_min', optional($criterio)->volume_medio_min) }}"
                                    class="w-full border-gray-300 rounded-lg shadow-sm focus:border-gray-900 focus:ring-gray-900">
                         </div>
                     </div>
@@ -247,24 +257,18 @@
         </x-modal>
     </div>
 
+
     @push('scripts')
-        <!-- Importa CSS e JS do Select2 -->
-        <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
-        <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.min.css">
 
         <script>
-            document.addEventListener('DOMContentLoaded', function () {
-                // Inicializa o Select2 no campo de tickers
-                $('#tickers').select2({
-                    placeholder: "Selecione os ativos",
-                    allowClear: true,
-                    width: '100%',
-                    language: {
-                        noResults: function () {
-                            return "Nenhum ativo encontrado";
-                        }
-                    }
-                });
+            new TomSelect('#tickers', {
+                plugins: ['remove_button'],
+                create: false,
+                placeholder: 'Digite para filtrar ativos...',
+                maxOptions: 5000, // opcional se você tiver muitos
+                persist: false,
             });
         </script>
     @endpush

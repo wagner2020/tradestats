@@ -21,13 +21,18 @@
             <div class="max-w-7xl mx-auto px-6 py-3 flex justify-between items-center">
                 <!-- Logo + título -->
                 <div class="flex items-center gap-3">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
-                         stroke-width="1.5" stroke="currentColor" class="w-6 h-6 text-gray-700">
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                              d="M3 13.125C3 12.504 3.504 12 4.125 12h15.75c.621 0 1.125.504 1.125 1.125v6.75A2.625 2.625 0 0118.375 22.5H5.625A2.625 2.625 0 013 19.875v-6.75zM8.25 9.375v-1.5a3.75 3.75 0 117.5 0v1.5" />
-                    </svg>
-                    <h1 class="text-lg font-semibold text-gray-800">FinAnalyzer</h1>
-                    <span class="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">Painel de Estratégias</span>
+                    {{-- Logo --}}
+                    <img src="{{ asset('storage/logo.jpeg') }}"
+                         alt="Logo FinAnalyzer"
+                         class="w-10 h-10 rounded-full object-cover shadow-sm border border-gray-200">
+
+                    {{-- Título e subtítulo --}}
+                    <div class="flex flex-col">
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-lg font-semibold text-gray-800">FinAnalyzer</h1>
+                            <span class="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded">Painel de Estratégias</span>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Usuário logado -->

@@ -3,7 +3,7 @@
     'valor' => 0,
     'prefixo' => '',
     'sufixo' => '',
-    'delta' => null,  {{-- variação (+ ou -) --}}
+    'delta' => null,
 ])
 
 <div class="bg-white border border-gray-200 rounded-xl p-4 shadow-sm flex flex-col justify-between hover:shadow-md transition">

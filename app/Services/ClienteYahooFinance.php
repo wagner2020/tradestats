@@ -5,6 +5,8 @@ namespace App\Services;
 use Carbon\Carbon;
 use Scheb\YahooFinanceApi\ApiClient;
 use Scheb\YahooFinanceApi\ApiClientFactory;
+use Scheb\YahooFinanceApi\Results\Interval;
+
 
 class ClienteYahooFinance
 {
@@ -34,12 +36,12 @@ class ClienteYahooFinance
 
         // --- Compatibilidade v7+ e v5.x ---
         $data = [];
-        if (class_exists(\Scheb\YahooFinanceApi\Interval::class)
-            && method_exists($client, 'getHistoricalData')) {
+        if (method_exists($client, 'getHistoricalData')) {
             // v7+
-            $data = $client->getHistoricalData(
+
+            $data = $client->getHistoricalQuoteData(
                 $symbol,
-                \Scheb\YahooFinanceApi\Interval::DAY,
+                ApiClient::INTERVAL_1_DAY,
                 $from,
                 $to
             );

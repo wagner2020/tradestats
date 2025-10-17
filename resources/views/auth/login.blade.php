@@ -5,12 +5,19 @@
 
             {{-- Cabeçalho --}}
             <div class="flex flex-col items-center mb-6">
-                <div class="bg-gray-900 text-white rounded-full p-3 mb-3">
-                    📈
+                {{-- Logo --}}
+                <div class="mb-3">
+                    <img src="{{ asset('storage/logo.jpeg') }}"
+                         alt="Logo FinAnalyzer"
+                         class="w-16 h-16 rounded-full object-cover shadow-md border border-gray-200">
                 </div>
+
+                {{-- Título --}}
                 <h1 class="text-2xl font-semibold text-gray-900">
                     Fin<span class="text-gray-700">Analyzer</span>
                 </h1>
+
+                {{-- Subtítulo --}}
                 <p class="text-gray-500 text-sm mt-1 text-center">
                     Entre com suas credenciais para acessar o painel
                 </p>

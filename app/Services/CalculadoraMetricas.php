@@ -79,8 +79,8 @@ class CalculadoraMetricas
             ->orderBy('data')
             ->get(['data', 'fechamento_ajustado'])
             ->map(fn ($r) => [
-                'date' => $r->data->format('Y-m-d'),
-                'price' => (float)$r->fechamento_ajustado,
+                'date'  => $r->data->format('Y-m-d'),
+                'price' => (float) $r->fechamento_ajustado,
             ])
             ->all();
 
@@ -88,7 +88,7 @@ class CalculadoraMetricas
         $trades = [];
         $state = 'flat';
         $minSinceFlat = INF;
-        $entryPrice = null;
+        $entryPrice = null;          // <- corrige o typo
         $entryDate  = null;
         $maxSinceEntry = null;
 
@@ -96,38 +96,37 @@ class CalculadoraMetricas
             $p = $c['price'];
 
             if ($state === 'flat') {
-                // atualiza mínimo observado
                 $minSinceFlat = min($minSinceFlat, $p);
-                // condição de entrada: rompe X% acima do mínimo
                 if ($minSinceFlat < INF && $p >= $minSinceFlat * (1.0 + $x)) {
                     $state = 'long';
-                    $entryPrice = $p;
+                    $entryPrice = $p;             // define uma única vez na entrada
                     $entryDate  = $c['date'];
                     $maxSinceEntry = $p;
                 }
             } else { // long
                 $maxSinceEntry = max($maxSinceEntry, $p);
-                $drawdown = ($maxSinceEntry - $p) / $maxSinceEntry; // retração desde o topo
+                // evita dividir por zero se por algum motivo maxSinceEntry == 0
+                $ddBase = ($maxSinceEntry ?: 1.0);
+                $drawdown = ($maxSinceEntry - $p) / $ddBase;
+
                 if ($drawdown >= $x) {
-                    // sai
-                    $ret = (($p / $entryPrice) - 1.0) * 100.0;
-                    $trades[] = [
-                        'entradaData'  => $entryDate,
-                        'entradaPreco' => $entryPrice,
-                        'saidaData'    => $c['date'],
-                        'saidaPreco'   => $p,
-                        'retorno'      => $ret,
-                    ];
-                    // reseta pro modo flat usando preço atual como novo baseline
+                    if ($entryPrice) { // proteção simples contra null/0
+                        $ret = (($p / $entryPrice) - 1.0) * 100.0;
+                        $trades[] = [
+                            'entradaData'  => $entryDate,
+                            'entradaPreco' => $entryPrice,
+                            'saidaData'    => $c['date'],
+                            'saidaPreco'   => $p,
+                            'retorno'      => $ret,
+                        ];
+                    }
+                    // reset para próximo trade
                     $state = 'flat';
                     $minSinceFlat = $p;
                     $entryPrice = $entryDate = $maxSinceEntry = null;
                 }
             }
         }
-
-        // NÃO conta trade aberto no fim do período;
-        // (se quiser considerar, feche no último candle e inclua aqui).
 
         // métricas
         $total = count($trades);
@@ -137,11 +136,8 @@ class CalculadoraMetricas
 
         foreach ($trades as $t) {
             $r = $t['retorno'];
-            if ($r > 0) {
-                $ganhos++; $sumG += $r; $gMax = max($gMax, $r);
-            } elseif ($r < 0) {
-                $perdas++; $sumP += $r; $pMax = min($pMax, $r); // mais negativo
-            }
+            if ($r > 0) { $ganhos++; $sumG += $r; $gMax = max($gMax, $r); }
+            elseif ($r < 0) { $perdas++; $sumP += $r; $pMax = min($pMax, $r); }
         }
 
         return [
@@ -149,13 +145,14 @@ class CalculadoraMetricas
             'ganhos'       => $ganhos,
             'perdas'       => $perdas,
             'ganhoPercent' => round($sumG, 6),
-            'perdaPercent' => round($sumP, 6),     // negativo
+            'perdaPercent' => round($sumP, 6),
             'ganhoMax'     => round($gMax, 6),
-            'perdaMax'     => round($pMax, 6),     // negativo
+            'perdaMax'     => round($pMax, 6),
             'ganhoMedio'   => $ganhos > 0 ? round($sumG / $ganhos, 6) : 0.0,
             'lista'        => $trades,
         ];
     }
+
 
     private function normalizarTicker(string $ticker): string
     {
