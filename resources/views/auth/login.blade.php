@@ -14,7 +14,7 @@
 
                 {{-- Título --}}
                 <h1 class="text-2xl font-semibold text-gray-900">
-                    Fin<span class="text-gray-700">Analyzer</span>
+                    Trader<span class="text-gray-700">Stats</span>
                 </h1>
 
                 {{-- Subtítulo --}}
