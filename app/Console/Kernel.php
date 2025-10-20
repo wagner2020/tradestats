@@ -15,7 +15,8 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule): void
     {
         $time = config('financas.cron_time', '02:00'); // HH:MM
-        $schedule->command('financas:atualizar-diario')->dailyAt($time);
+        $schedule->command('financas:atualizar-diario')->dailyAt($time)
+            ->appendOutputTo(storage_path('logs/schedule.log'));
     }
 
     protected function commands(): void
