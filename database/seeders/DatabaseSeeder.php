@@ -14,7 +14,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+
 
         User::factory()->create([
             'name' => 'Wagner',
@@ -23,8 +23,8 @@ class DatabaseSeeder extends Seeder
         ]);
 
 //        $this->call(CriteriosEntradaSeeder::class);
-//        $this->call(ImportarAtivosSeeder::class);
-//        $this->call(SerieTesteHistoricoSeeder::class);
+        $this->call(AtivoSeeder::class);
+        $this->call(BackfillHistoricoSeeder::class);
 
 
     }

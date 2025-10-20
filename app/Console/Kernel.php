@@ -9,12 +9,13 @@ class Kernel extends ConsoleKernel
 {
     protected $commands = [
         \App\Console\Commands\AtualizarAtivosCommand::class,
+        \App\Console\Commands\AtualizarDiarioCommand::class,
     ];
 
     protected function schedule(Schedule $schedule): void
     {
-        // Executa todos os dias às 8h da manhã
-        $schedule->command('app:atualizar-ativos')->dailyAt('08:00');
+        $time = config('financas.cron_time', '02:00'); // HH:MM
+        $schedule->command('financas:atualizar-diario')->dailyAt($time);
     }
 
     protected function commands(): void

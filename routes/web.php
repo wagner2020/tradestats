@@ -38,8 +38,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/export/pdf', [\App\Http\Controllers\DashboardController::class, 'exportarPDF'])
         ->name('export.pdf');
 
-    Route::get('/ativos/sincronizar', [DashboardController::class, 'sincronizarAtivos'])
-        ->name('ativos.sincronizar');
+
+
+    Route::post('/ativos', [DashboardController::class, 'storeAtivo'])->name('ativos.store');
+
+    Route::post('/importar/manual', [DashboardController::class, 'forcarImportacao'])
+        ->name('importar.manual');
 
 });
 

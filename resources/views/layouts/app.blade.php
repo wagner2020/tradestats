@@ -31,9 +31,12 @@
                         <div class="flex items-center gap-2">
                             <h1 class="text-lg font-semibold text-gray-800">TraderStats</h1>
                             <span class="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded">Painel de Estratégias</span>
+
+
                         </div>
                     </div>
                 </div>
+
 
                 <!-- Usuário logado -->
                 <div class="flex items-center gap-3">

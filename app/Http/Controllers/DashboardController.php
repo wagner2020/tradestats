@@ -71,7 +71,7 @@ class DashboardController extends Controller
         $x   = (float) $r->input('x_percent');
 
         // --- tickers: aceita array ou string "PETR4.SA,VALE3.SA"
-        $tickersReq = $r->input('tickers');
+      //  $tickersReq = $r->input('tickers');
         if (empty($tickersReq)) {
             $tickers = $this->resolverTickers($r);
         } else {
@@ -82,10 +82,10 @@ class DashboardController extends Controller
 
         // --- importar histórico
         $semDados = [];
-        foreach ($tickers as $t) {
-            $qtde = $this->importador->importar($t, $ini, $fim);
-            if ($qtde === 0) { $semDados[] = $t; }
-        }
+      //  foreach ($tickers as $t) {
+          //  $qtde = $this->importador->importar($t, $ini, $fim);
+        //    if ($qtde === 0) { $semDados[] = $t; }
+      //  }
 
         // --- calcular métricas por ticker
         $linhas = [];
@@ -222,34 +222,52 @@ class DashboardController extends Controller
         return $pdf->download('analise-financeira.pdf');
     }
 
-    public function sincronizarAtivos()
-    {
-        try {
-            // ✅ Lista base de tickers para sincronizar
-            $tickers = ['PETR4', 'VALE3', 'ELET3', 'BBAS3', 'ITUB4', 'BBDC4', 'WEGE3', 'ABEV3', 'CCRO3', 'RDOR3', 'SBSP3'];
-
-            $inicio = now()->subMonths(6); // últimos 6 meses
-            $fim = now();
-
-            $total = 0;
-
-            foreach ($tickers as $t) {
-                $total += $this->importador->importar($t, $inicio, $fim);
-            }
-
-            return redirect()
-                ->route('dashboard.index')
-                ->with('ok', "✅ Sincronização concluída com {$total} registros atualizados!");
-        } catch (\Throwable $e) {
-            return redirect()
-                ->route('dashboard.index')
-                ->with('alert', '❌ Erro ao sincronizar ativos: ' . $e->getMessage());
-        }
-    }
 
     private function normalizarTicker(string $t): string
     {
         $t = strtoupper(trim($t));
         return str_contains($t, '.') ? $t : ($t . (config('financas.exchanges.b3', '.SA')));
+    }
+
+   public function storeAtivo(Request $r){
+       $dados = $r->validate([
+           'ticker'     => ['required','string','max:20'],
+           'nome'       => ['nullable','string','max:255'],
+           'mercado'    => ['nullable','string','max:50'],
+           'fonte'      => ['nullable','string','max:50'],
+           'habilitado' => ['nullable'],
+       ]);
+
+       // normaliza ticker para usar sufixo se não vier
+       $t = strtoupper(trim($dados['ticker']));
+       if (!str_contains($t, '.')) {
+           $t .= config('financas.exchanges.b3', '.SA');
+       }
+       $dados['ticker']     = $t;
+       $dados['habilitado'] = isset($dados['habilitado']);
+
+       Ativos::updateOrCreate(['ticker' => $dados['ticker']], $dados);
+
+       return back()->with('ok', 'Ativo salvo com sucesso!');
+
+   }
+
+    public function forcarImportacao(Request $r)
+    {
+        $dados = $r->validate([
+            'ticker' => ['required', 'string', 'max:20'],
+            'inicio' => ['required', 'date'],
+            'fim'    => ['required', 'date','after_or_equal:inicio'],
+        ]);
+
+        try {
+            $ini = Carbon::parse($dados['inicio'])->startOfDay();
+            $fim = Carbon::parse($dados['fim'])->endOfDay();
+            $qt  = $this->importador->importar($this->normalizarTicker($dados['ticker']), $ini, $fim);
+
+            return back()->with('ok', "Importação manual concluída ({$qt} registros).");
+        } catch (\Throwable $e) {
+            return back()->with('alert', 'Falha ao importar: '.$e->getMessage());
+        }
     }
 }

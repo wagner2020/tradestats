@@ -21,4 +21,5 @@ return [
 
     // Timeout das requisições (em segundos)
     'timeout_http' => env('FINANCAS_TIMEOUT_HTTP', 10),
+    'cron_time' => env('FINANCAS_CRON_TIME', '02:00'),
 ];

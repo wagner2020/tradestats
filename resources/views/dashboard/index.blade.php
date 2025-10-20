@@ -17,19 +17,154 @@
 
             </h1>
 
-            <div class="flex items-center gap-2">
-{{--                <a href="{{ route('export.pdf') }}"--}}
-{{--                   class="px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-full hover:bg-gray-100 transition flex items-center gap-2">--}}
-{{--                    <span>📄</span> Exportar PDF--}}
-{{--                </a>--}}
-{{--                <a href="{{ route('export.csv') }}"--}}
-{{--                   class="px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-full hover:bg-gray-100 transition flex items-center gap-2">--}}
-{{--                    <span>📑</span> Exportar CSV--}}
-{{--                </a>--}}
+            <!-- Botões de ações -->
+            <div x-data="{ showImp:false, showAtivo:false }" class="flex flex-wrap items-center gap-3 mb-6">
+
+                <!-- Botão Forçar Importação -->
+                <!-- Botão Forçar Importação (melhorado) -->
+                <button
+                    @click="showImp = true"
+                    class="inline-flex items-center gap-2 px-4 py-2.5
+           bg-gradient-to-r from-indigo-600 to-indigo-700
+           hover:from-indigo-700 hover:to-indigo-800
+           text-white text-sm font-semibold
+           rounded-xl shadow-md hover:shadow-lg
+           border border-indigo-500/30
+           transition-all duration-200 ease-in-out
+           focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:ring-offset-2 dark:focus:ring-offset-slate-900"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg"
+                         class="h-5 w-5 opacity-90"
+                         fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9H9m10.418 2H15m-6 9v-5h-.582m-3.946-2a8.001 8.001 0 0115.356 2H15"/>
+                    </svg>
+                    <span class="tracking-wide">Forçar Importação</span>
+                </button>
+
+                <!-- Botão Cadastrar Ativo -->
+                <button
+                    @click="showAtivo = true"
+                    class="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl shadow-sm transition-all"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                              d="M12 4v16m8-8H4"/>
+                    </svg>
+                    Cadastrar Ativo
+                </button>
+
+                <!-- Modal Forçar Importação -->
+                <div
+                    x-show="showImp"
+                    x-cloak
+                    class="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"
+                >
+                    <div
+                        @click.away="showImp=false"
+                        class="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 rounded-2xl shadow-xl w-full max-w-md p-6 space-y-5 transition-all"
+                    >
+                        <h3 class="text-lg font-semibold">Forçar Importação Manual</h3>
+                        <form method="POST" action="{{ route('importar.manual') }}" class="space-y-4">
+                            @csrf
+                            <div>
+                                <label class="block text-sm font-medium">Ticker</label>
+                                <input name="ticker" required placeholder="Ex: PETR4.SA"
+                                       class="w-full mt-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-medium">Início</label>
+                                    <input type="date" name="inicio" required
+                                           class="w-full mt-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium">Fim</label>
+                                    <input type="date" name="fim" required
+                                           class="w-full mt-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                                </div>
+                            </div>
+
+                            <div class="flex justify-end gap-2 pt-3">
+                                <button type="button" @click="showImp=false"
+                                        class="px-4 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                                    Cancelar
+                                </button>
+                                <button
+                                    class="px-4 py-2 text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-sm transition">
+                                    Importar
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Modal Cadastrar Ativo -->
+                <div
+                    x-show="showAtivo"
+                    x-cloak
+                    class="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"
+                >
+                    <div
+                        @click.away="showAtivo=false"
+                        class="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 rounded-2xl shadow-xl w-full max-w-md p-6 space-y-5 transition-all"
+                    >
+                        <h3 class="text-lg font-semibold">Cadastrar Novo Ativo</h3>
+                        <form method="POST" action="{{ route('ativos.store') }}" class="space-y-4">
+                            @csrf
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-medium">Ticker</label>
+                                    <input name="ticker" required placeholder="PETR4.SA"
+                                           class="w-full mt-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium">Mercado</label>
+                                    <input name="mercado" placeholder="B3"
+                                           class="w-full mt-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium">Nome</label>
+                                <input name="nome" placeholder="Petrobras PN"
+                                       class="w-full mt-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-medium">Fonte</label>
+                                    <input name="fonte" value="manual"
+                                           class="w-full mt-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                                </div>
+                                <label class="inline-flex items-center gap-2 mt-7">
+                                    <input type="checkbox" name="habilitado" value="1" checked
+                                           class="h-4 w-4 text-emerald-600 border-slate-300 rounded focus:ring-emerald-500">
+                                    <span>Habilitado</span>
+                                </label>
+                            </div>
+
+                            <div class="flex justify-end gap-2 pt-3">
+                                <button type="button" @click="showAtivo=false"
+                                        class="px-4 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                                    Cancelar
+                                </button>
+                                <button
+                                    class="px-4 py-2 text-sm font-medium bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-sm transition">
+                                    Salvar
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
             </div>
         </div>
 
-        {{-- Alertas --}}
+
+
+
+            {{-- Alertas --}}
         @if(session('ok'))
             <div class="bg-green-50 border border-green-300 text-green-800 px-4 py-3 rounded-lg flex items-center gap-2">
                 ✅ {{ session('ok') }}
@@ -62,16 +197,23 @@
                 <input type="hidden" name="lado" id="lado" value="{{ $filtros['lado'] ?? 'COMPRA' }}">
                 {{-- Botões Compra / Venda --}}
                 <div class="flex gap-3">
-                    <button type="button"
-                            @click="setLado('COMPRA')"
-                            class="w-1/2 py-2 rounded-full font-medium transition"
-                            :class="lado==='COMPRA' ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'">
-                        Compra
+                    <button
+                        type="button"
+                        @click="setLado('COMPRA')"
+                        class="w-1/2 py-2 rounded-full font-medium transition"
+                        :class="lado==='COMPRA'
+                            ? 'bg-emerald-600 text-white shadow-sm hover:bg-emerald-700'
+                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'">
+                            Compra
                     </button>
-                    <button type="button"
-                            @click="setLado('VENDA')"
-                            class="w-1/2 py-2 rounded-full font-medium transition"
-                            :class="lado==='VENDA' ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'">
+
+                    <button
+                        type="button"
+                        @click="setLado('VENDA')"
+                        class="w-1/2 py-2 rounded-full font-medium transition"
+                        :class="lado==='VENDA'
+                            ? 'bg-red-600 text-white shadow-sm hover:bg-red-700'
+                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'">
                         Venda
                     </button>
                 </div>
