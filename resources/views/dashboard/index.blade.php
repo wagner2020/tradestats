@@ -24,19 +24,19 @@
                 <button
                     @click="showImp = true"
                     style="
-        background-color: #3b82f6;
-        color: #ffffff;
-        font-weight: 600;
-        border: none;
-        border-radius: 8px;
-        padding: 8px 16px;
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        box-shadow: 0 2px 6px rgba(0,0,0,0.1);
-        cursor: pointer;
-        transition: background-color 0.2s ease-in-out;
-    "
+                            background-color: #3b82f6;
+                            color: #ffffff;
+                            font-weight: 600;
+                            border: none;
+                            border-radius: 8px;
+                            padding: 8px 16px;
+                            display: inline-flex;
+                            align-items: center;
+                            gap: 8px;
+                            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+                            cursor: pointer;
+                            transition: background-color 0.2s ease-in-out;
+                        "
                     onmouseover="this.style.backgroundColor='#2563eb'"
                     onmouseout="this.style.backgroundColor='#3b82f6'"
                 >
@@ -267,11 +267,7 @@
                         {{-- Botão COMPRA --}}
                         <button
                             type="button"
-                            @click="setLado('COMPRA')"
-                            class="w-1/2 py-2 rounded-full font-semibold border transition duration-200"
-                            :class="lado === 'COMPRA'
-                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-md'
-                            : 'bg-white text-emerald-700 border border-emerald-300 hover:bg-emerald-50'">
+                            class="w-1/2 py-2 rounded-full font-semibold border transition duration-200 bg-emerald-600 text-white border-emerald-600 shadow-md hover:bg-emerald-700">
                             Compra
                         </button>
 
