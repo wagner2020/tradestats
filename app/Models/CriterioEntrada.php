@@ -19,6 +19,8 @@ class CriterioEntrada extends Model
         'volume_medio_min',
     ];
 
+
+
     protected $casts = [
         'exigir_resultado_positivo' => 'boolean',
         'ganho_min_percent' => 'decimal:2',

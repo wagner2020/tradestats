@@ -70,8 +70,7 @@ class DashboardController extends Controller
         $fim = Carbon::parse($r->input('data_fim'));
         $x   = (float) $r->input('x_percent');
 
-        // --- tickers: aceita array ou string "PETR4.SA,VALE3.SA"
-      //  $tickersReq = $r->input('tickers');
+        $tickersReq = $r->input('tickers');
         if (empty($tickersReq)) {
             $tickers = $this->resolverTickers($r);
         } else {
@@ -80,12 +79,8 @@ class DashboardController extends Controller
                 : array_filter(array_map('trim', explode(',', $tickersReq)));
         }
 
-        // --- importar histórico
+
         $semDados = [];
-      //  foreach ($tickers as $t) {
-          //  $qtde = $this->importador->importar($t, $ini, $fim);
-        //    if ($qtde === 0) { $semDados[] = $t; }
-      //  }
 
         // --- calcular métricas por ticker
         $linhas = [];
@@ -172,7 +167,7 @@ class DashboardController extends Controller
             'ganho_min_percent'       => ['required', 'numeric', 'between:0,100'],
             'perda_max_percent'       => ['required', 'numeric', 'between:0,100'],
             'ganho_medio_min_percent' => ['required', 'numeric', 'between:0,100'],
-            'trades_min'              => ['required', 'integer', 'min:1'],
+            'trades_min'              => ['required', 'integer', 'min:0'],
             'volume_medio_min'        => ['required', 'integer', 'min:0'],
         ]);
 

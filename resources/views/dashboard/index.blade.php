@@ -20,34 +20,56 @@
             <!-- Botões de ações -->
             <div x-data="{ showImp:false, showAtivo:false }" class="flex flex-wrap items-center gap-3 mb-6">
 
-                <!-- Botão Forçar Importação -->
-                <!-- Botão Forçar Importação (melhorado) -->
+
                 <button
                     @click="showImp = true"
-                    class="inline-flex items-center gap-2 px-4 py-2.5
-           bg-gradient-to-r from-indigo-600 to-indigo-700
-           hover:from-indigo-700 hover:to-indigo-800
-           text-white text-sm font-semibold
-           rounded-xl shadow-md hover:shadow-lg
-           border border-indigo-500/30
-           transition-all duration-200 ease-in-out
-           focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:ring-offset-2 dark:focus:ring-offset-slate-900"
+                    style="
+        background-color: #3b82f6;
+        color: #ffffff;
+        font-weight: 600;
+        border: none;
+        border-radius: 8px;
+        padding: 8px 16px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        cursor: pointer;
+        transition: background-color 0.2s ease-in-out;
+    "
+                    onmouseover="this.style.backgroundColor='#2563eb'"
+                    onmouseout="this.style.backgroundColor='#3b82f6'"
                 >
                     <svg xmlns="http://www.w3.org/2000/svg"
-                         class="h-5 w-5 opacity-90"
-                         fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                         width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
                               d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9H9m10.418 2H15m-6 9v-5h-.582m-3.946-2a8.001 8.001 0 0115.356 2H15"/>
                     </svg>
-                    <span class="tracking-wide">Forçar Importação</span>
+                    <span>Forçar Importação</span>
                 </button>
 
                 <!-- Botão Cadastrar Ativo -->
                 <button
                     @click="showAtivo = true"
-                    class="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl shadow-sm transition-all"
+                    style="
+                        background-color: #10b981;
+                        color: #ffffff;
+                        font-size: 14px;
+                        font-weight: 600;
+                        border: none;
+                        border-radius: 8px;
+                        padding: 8px 16px;
+                        display: inline-flex;
+                        align-items: center;
+                        gap: 8px;
+                        cursor: pointer;
+                        box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+                        transition: background-color 0.2s ease-in-out;
+    "
+                    onmouseover="this.style.backgroundColor='#059669'"
+                    onmouseout="this.style.backgroundColor='#10b981'"
                 >
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
                               d="M12 4v16m8-8H4"/>
                     </svg>
@@ -92,7 +114,21 @@
                                     Cancelar
                                 </button>
                                 <button
-                                    class="px-4 py-2 text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-sm transition">
+                                    style="
+                                            background-color: #3b82f6;
+                                            color: #ffffff;
+                                            font-size: 14px;
+                                            font-weight: 500;
+                                            border: none;
+                                            border-radius: 8px;
+                                            padding: 8px 16px;
+                                            cursor: pointer;
+                                            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+                                            transition: background-color 0.2s ease-in-out;
+    "
+                                    onmouseover="this.style.backgroundColor='#2563eb'"
+                                    onmouseout="this.style.backgroundColor='#3b82f6'"
+                                >
                                     Importar
                                 </button>
                             </div>
@@ -194,36 +230,90 @@
 
             <form method="POST" x-ref="form" action="{{ route('dashboard.processar') }}" class="space-y-4">
                 @csrf
+
+                <div
+                    x-data="{
+                                    dataInicio: '{{ old('data_inicio', now()->subDays(7)->toDateString()) }}',
+                                    dataFim: '{{ old('data_fim', now()->toDateString()) }}',
+                                    periodoSelecionado: null,
+                                    selecionarPeriodo(label) {
+                                        this.periodoSelecionado = label;
+                                        const fim = new Date(this.dataFim || new Date());
+                                        const inicio = new Date(fim);
+
+                                        switch(label) {
+                                            case '1D': inicio.setDate(fim.getDate() - 1); break;
+                                            case '5D': inicio.setDate(fim.getDate() - 5); break;
+                                            case '1M': inicio.setMonth(fim.getMonth() - 1); break;
+                                            case '6M': inicio.setMonth(fim.getMonth() - 6); break;
+                                            case 'YTD': inicio.setFullYear(fim.getFullYear(), 0, 1); break;
+                                            case '1Y': inicio.setFullYear(fim.getFullYear() - 1); break;
+
+                                        }
+
+                                        const yyyy = inicio.getFullYear();
+                                        const mm = String(inicio.getMonth() + 1).padStart(2, '0');
+                                        const dd = String(inicio.getDate()).padStart(2, '0');
+                                        this.dataInicio = `${yyyy}-${mm}-${dd}`;
+                                    }
+                                }"
+                    class="p-6 bg-white rounded-lg shadow"
+                >
+
+
                 <input type="hidden" name="lado" id="lado" value="{{ $filtros['lado'] ?? 'COMPRA' }}">
                 {{-- Botões Compra / Venda --}}
-                <div class="flex gap-3">
-                    <button
-                        type="button"
-                        @click="setLado('COMPRA')"
-                        class="w-1/2 py-2 rounded-full font-medium transition"
-                        :class="lado==='COMPRA'
-                            ? 'bg-emerald-600 text-white shadow-sm hover:bg-emerald-700'
-                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'">
+                    <div class="flex gap-3 mb-4">
+                        {{-- Botão COMPRA --}}
+                        <button
+                            type="button"
+                            @click="setLado('COMPRA')"
+                            class="w-1/2 py-2 rounded-full font-semibold border transition duration-200"
+                            :class="lado === 'COMPRA'
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-md'
+                            : 'bg-white text-emerald-700 border border-emerald-300 hover:bg-emerald-50'">
                             Compra
-                    </button>
+                        </button>
 
-                    <button
-                        type="button"
-                        @click="setLado('VENDA')"
-                        class="w-1/2 py-2 rounded-full font-medium transition"
-                        :class="lado==='VENDA'
-                            ? 'bg-red-600 text-white shadow-sm hover:bg-red-700'
-                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'">
-                        Venda
-                    </button>
-                </div>
+                        {{-- Botão VENDA --}}
+                        <button
+                            type="button"
+                            @click="setLado('VENDA')"
+                            class="w-1/2 py-2 rounded-full font-semibold border transition duration-200"
+                                    :class="lado === 'VENDA'
+                                ? 'bg-red-600 text-white border-red-600 shadow-md'
+                                : 'bg-white text-red-700 border border-red-300 hover:bg-red-50'">
+                            Venda
+                        </button>
+                    </div>
 
                 {{-- Linha de campos (datas, variação, ativos) --}}
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div>
-                        <label class="text-sm text-gray-600">Data Inicial</label>
-                        <input type="date" name="data_inicio" value="{{ $filtros['data_inicio'] }}"
-                               class="w-full border-gray-300 rounded-lg">
+                    <div class="flex flex-col">
+
+                        <label class="text-sm font-medium text-gray-700 mb-1">Data Inicial</label>
+                        <input
+                            type="date"
+                            x-model="dataInicio"
+                            name="data_inicio"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30"
+                        >
+
+                        {{-- Chips de período rápido --}}
+                        <div class="flex flex-wrap gap-2 mt-2">
+                            <template x-for="(label, idx) in ['1D','5D','1M','6M','YTD','1Y']" :key="idx">
+                                <button
+                                    type="button"
+                                    class="px-3 py-1 text-xs rounded-full border border-gray-300 text-gray-700
+                   hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-300 transition"
+                                    :class="periodoSelecionado === label
+                ? 'bg-emerald-600 text-white border-emerald-600'
+                : ''"
+                                    @click="selecionarPeriodo(label)"
+                                    x-text="label"
+                                ></button>
+                            </template>
+                        </div>
                     </div>
                     <div>
                         <label class="text-sm text-gray-600">Data Final</label>
@@ -264,9 +354,9 @@
         {{-- KPIs (cards iguais ao print) --}}
         @if(!empty($kpis))
             <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <x-kpi label="Ativos Aprovados" :valor="$kpis['aprovados'] ?? 0" :delta="+2" />
-                <x-kpi label="Taxa Média de Ganho" :valor="$kpis['melhor_ganho'] ?? 0" sufixo="%" :delta="+1.2" />
-                <x-kpi label="Resultado Médio" :valor="$kpis['resultado_medio'] ?? 0" sufixo="%" :delta="+12.79" />
+                <x-kpi label="Ativos Aprovados" :valor="$kpis['aprovados'] ?? 0"  />
+                <x-kpi label="Taxa Média de Ganho" :valor="$kpis['melhor_ganho'] ?? 0" sufixo="%"  />
+                <x-kpi label="Resultado Médio" :valor="$kpis['resultado_medio'] ?? 0" sufixo="%"  />
             </div>
         @endif
 
@@ -274,55 +364,55 @@
         {{-- Busca + Tabela (com filtro por ticker no front) --}}
         @if(!empty($metricas))
             <div class="bg-white border border-gray-200 rounded-2xl shadow p-4">
-                <div class="relative mb-3">
-                    <input type="text" x-model="busca"
-                           class="pl-9 pr-3 py-2 border rounded-full w-full"
-                           placeholder="Buscar por ticker...">
-                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">🔎</span>
-                </div>
+{{--                <div class="relative mb-3">--}}
+{{--                    <input type="text" x-model="busca"--}}
+{{--                           class="pl-9 pr-3 py-2 border rounded-full w-full"--}}
+{{--                           placeholder="Buscar por ticker...">--}}
+{{--                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">🔎</span>--}}
+{{--                </div>--}}
 
-                {{-- container com scroll --}}
                 <div class="overflow-x-auto">
-                    <div class="max-h-[550px] overflow-y-auto"> {{-- ajusta altura conforme sua página --}}
-                        <table class="w-full text-sm text-left border-collapse">
-                            <thead class="text-gray-500 border-b sticky top-0 bg-white z-10">
+                    <table id="metricasTable" class="w-full text-sm text-left border-collapse">
+                        <thead class="text-gray-500 border-b sticky top-0 bg-white z-10 select-none">
+                        <tr>
+                            <th>Ação</th>
+                            <th>Ganhos</th>
+                            <th>Ganho (%)</th>
+                            <th>Perdas</th>
+                            <th>Perda (%)</th>
+                            <th>Trades</th>
+                            <th>Resultado (%)</th>
+                            <th>Perda Máx (%)</th>
+                            <th>Ganho Máx (%)</th>
+                            <th>Ganho Médio (%)</th>
+                            <th>Volume Médio</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @foreach($metricas as $m)
                             <tr>
-                                <th class="py-2">Ação ⬍</th>
-                                <th class="py-2">Ganhos ⬍</th>
-                                <th class="py-2">Ganho (%) ⬍</th>
-                                <th class="py-2">Perdas ⬍</th>
-                                <th class="py-2">Perda (%) ⬍</th>
-                                <th class="py-2">Trades ⬍</th>
-                                <th class="py-2">Resultado (%) ⬍</th>
-                                <th class="py-2">Perda Máx (%) ⬍</th>
-                                <th class="py-2">Ganho Máx (%) ⬍</th>
-                                <th class="py-2">Ganho Médio (%) ⬍</th>
-                                <th class="py-2">Volume Médio ⬍</th>
+                                <td class="font-semibold">{{ $m->ticker }}</td>
+                                <td>{{ $m->ganhos }}</td>
+                                <td class="text-green-600">{{ number_format($m->ganhoPercent, 2, ',', '.') }}%</td>
+                                <td>{{ $m->perdas }}</td>
+                                <td class="text-red-600">{{ number_format($m->perdaPercent, 2, ',', '.') }}%</td>
+                                <td>{{ $m->trades }}</td>
+                                <td>{{ number_format($m->resultadoPercent, 2, ',', '.') }}%</td>
+                                <td class="text-red-600">{{ number_format($m->perdaMax, 2, ',', '.') }}%</td>
+                                <td class="text-green-600">{{ number_format($m->ganhoMax, 2, ',', '.') }}%</td>
+                                <td>{{ number_format($m->ganhoMedio, 2, ',', '.') }}%</td>
+                                <td>{{ number_format($m->volumeMedio, 0, ',', '.') }}</td>
                             </tr>
-                            </thead>
-                            <tbody>
-                            @foreach($metricas as $m)
-                                <tr class="border-t hover:bg-gray-50"
-                                    x-show="!busca || '{{ $m->ticker }}'.toLowerCase().includes(busca.toLowerCase())">
-                                    <td class="py-2 font-semibold">{{ $m->ticker }}</td>
-                                    <td class="py-2">{{ $m->ganhos }}</td>
-                                    <td class="py-2 text-green-600">{{ number_format($m->ganhoPercent, 2) }}%</td>
-                                    <td class="py-2">{{ $m->perdas }}</td>
-                                    <td class="py-2 text-red-600">{{ number_format($m->perdaPercent, 2) }}%</td>
-                                    <td class="py-2">{{ $m->trades }}</td>
-                                    <td class="py-2">{{ number_format($m->resultadoPercent, 2) }}%</td>
-                                    <td class="py-2 text-red-600">{{ number_format($m->perdaMax, 2) }}%</td>
-                                    <td class="py-2 text-green-600">{{ number_format($m->ganhoMax, 2) }}%</td>
-                                    <td class="py-2">{{ number_format($m->ganhoMedio, 2) }}%</td>
-                                    <td class="py-2">{{ number_format($m->volumeMedio, 0, ',', '.') }}</td>
-                                </tr>
-                            @endforeach
-                            </tbody>
-                        </table>
-                    </div>
+                        @endforeach
+                        </tbody>
+                    </table>
                 </div>
 
-                @if(empty($metricas))
+
+
+
+
+            @if(empty($metricas))
                     <div class="text-center text-gray-500 py-6">Sem resultados para os filtros informados.</div>
                 @endif
             </div>
@@ -402,6 +492,10 @@
 
     @push('scripts')
         <script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+        <script src="https://code.jquery.com/jquery-3.6.4.min.js"></script>
+        <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+        <script src="https://cdn.datatables.net/1.13.8/js/dataTables.tailwindcss.min.js"></script>
+
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.min.css">
 
         <script>
@@ -411,6 +505,51 @@
                 placeholder: 'Digite para filtrar ativos...',
                 maxOptions: 5000, // opcional se você tiver muitos
                 persist: false,
+            });
+
+            $(document).ready(function () {
+                $('#metricasTable').DataTable({
+                    language: {
+                        url: '//cdn.datatables.net/plug-ins/1.13.8/i18n/pt-BR.json',
+                        paginate: {
+                            previous: '←',
+                            next: '→'
+                        }
+                    },
+                    order: [],
+                    pageLength: 25,
+                    lengthChange: false, // remove dropdown de "mostrar X por página"
+                    responsive: true,
+                    dom:
+                        "<'flex justify-between items-center mb-4'<'text-sm text-gray-600'i><'text-sm'f>>" +
+                        "t" +
+                        "<'flex justify-between items-center mt-4'<'text-sm text-gray-600'l><'pagination-container'p>>",
+                    columnDefs: [
+                        {
+                            targets: [2, 4, 6, 7, 8, 9, 10],
+                            render: function (data, type) {
+                                if (type === 'sort' || type === 'type') {
+                                    return parseFloat(
+                                        data.toString()
+                                            .replace(/[^\d,.-]/g, '')
+                                            .replace(/\./g, '')
+                                            .replace(',', '.')
+                                    ) || 0;
+                                }
+                                return data;
+                            }
+                        }
+                    ],
+                    drawCallback: function () {
+                        // estiliza paginação
+                        const pagination = $('.dataTables_paginate');
+                        pagination.addClass('flex gap-2 justify-center mt-4 select-none');
+                        pagination.find('a').addClass('px-3 py-1 border border-gray-300 rounded-md text-sm hover:bg-gray-100 transition');
+                        pagination.find('.current')
+                            .addClass('bg-emerald-600 text-white border-emerald-600')
+                            .removeClass('border-gray-300');
+                    }
+                });
             });
         </script>
     @endpush
