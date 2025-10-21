@@ -344,10 +344,26 @@
                 </div>
 
                 {{-- Aplicar --}}
-                <button type="submit"
-                        class="w-full bg-gray-900 text-white py-2 rounded-full hover:bg-gray-800 transition">
-                    Aplicar Filtros
-                </button>
+                    <button
+                        type="submit"
+                        style="
+        width: 100%;
+        background-color: #3b82f6;
+        color: #ffffff;
+        padding: 10px 0;
+        border: none;
+        border-radius: 9999px;
+        font-weight: 600;
+        cursor: pointer;
+        font-size: 14px;
+        transition: background-color 0.2s ease-in-out;
+    "
+                        onmouseover="this.style.backgroundColor='#2563eb'"
+                        onmouseout="this.style.backgroundColor='#3b82f6'"
+                    >
+                        Aplicar Filtros
+                    </button>
+
             </form>
         </div>
 

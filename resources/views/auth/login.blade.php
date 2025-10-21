@@ -54,11 +54,11 @@
                         <span class="ml-2">Lembrar de mim</span>
                     </label>
 
-                    @if (Route::has('password.request'))
-                        <a href="{{ route('password.request') }}" class="text-sm text-gray-700 hover:text-gray-900 font-medium">
-                            Esqueci minha senha
-                        </a>
-                    @endif
+{{--                    @if (Route::has('password.request'))--}}
+{{--                        <a href="{{ route('password.request') }}" class="text-sm text-gray-700 hover:text-gray-900 font-medium">--}}
+{{--                            Esqueci minha senha--}}
+{{--                        </a>--}}
+{{--                    @endif--}}
                 </div>
 
                 {{-- Botão Entrar --}}
