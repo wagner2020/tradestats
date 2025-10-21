@@ -267,7 +267,11 @@
                         {{-- Botão COMPRA --}}
                         <button
                             type="button"
-                            class="w-1/2 py-2 rounded-full font-semibold border transition duration-200 bg-emerald-600 text-white border-emerald-600 shadow-md hover:bg-emerald-700">
+                            @click="setLado('COMPRA')"
+                            class="w-1/2 py-2 rounded-full font-semibold border transition duration-200"
+                            :class="lado === 'COMPRA'
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-md'
+                            : 'bg-white text-emerald-700 border border-emerald-300 hover:bg-emerald-50'">
                             Compra
                         </button>
 
