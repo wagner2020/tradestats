@@ -10,6 +10,8 @@ Route::get('/', function () {
     return redirect()->route('login');
 });
 
+Route::get('/test/manual', [DashboardController::class, 'testarDeltastats']);
+
 // --- DASHBOARD ---
 Route::middleware(['auth', 'verified'])->group(function () {
 
@@ -44,6 +46,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::post('/importar/manual', [DashboardController::class, 'forcarImportacao'])
         ->name('importar.manual');
+
+
 
 });
 

@@ -39,6 +39,342 @@ class DashboardController extends Controller
             : Ativos::tickersHabilitadosCached();
     }
 
+    public function testarDeltastats()
+    {
+        $tickers = ['FLRY3', 'ELET6'];
+        $dataIni = '2025-07-01';
+        $dataFim = '2025-10-17';
+        $xPct    = 1.5; // %
+        $token   = 'vcSsb1SF6CHPFQeDd2tK51';
+
+        // ---------- 1) Busca dados do Brapi (intraday 1m) ----------
+        $fetchData = function(array $tickers) use ($token) {
+            $url = 'https://brapi.dev/api/quote/' . implode(',', $tickers);
+            $resp = Http::withToken($token)->get($url, [
+                // se faltar cobertura para julho/outubro em 1m, tente '1y' ou janelas menores por dia
+                'range'    => '6mo',
+                'interval' => '1m',
+            ])->throw()->json();
+            return $resp;
+        };
+
+        $resp = $fetchData($tickers);
+
+        // ---------- 2) Normaliza minuto->dia e calcula prev_close + primeiro hit ----------
+        $toBars = function(array $historical, string $dataIni, string $dataFim) use ($xPct) {
+            if (!$historical) return [];
+
+            // 2.1) normaliza todos os minutos (NÃO filtrar por período aqui!)
+            $byDateAll = [];
+            foreach ($historical as $h) {
+                $tsRaw = $h['date'] ?? ($h['time'] ?? null);
+                if (!$tsRaw) continue;
+
+                // epoch em segundos (se vier em ms, converte)
+                $ts = (strlen((string)$tsRaw) > 10) ? (int) round($tsRaw/1000) : (int) $tsRaw;
+
+                $dt = Carbon::createFromTimestamp($ts, 'UTC')->setTimezone('America/Sao_Paulo');
+
+                $open  = (float)($h['open']  ?? 0);
+                $high  = (float)($h['high']  ?? 0);
+                $low   = (float)($h['low']   ?? 0);
+                $close = (float)($h['close'] ?? 0);
+                if ($open <= 0 || $close <= 0) continue;
+
+                $dateKey = $dt->toDateString(); // YYYY-MM-DD
+                $byDateAll[$dateKey][] = [
+                    'ts'    => $dt,
+                    'open'  => $open,
+                    'high'  => $high,
+                    'low'   => $low,
+                    'close' => $close,
+                ];
+            }
+
+            // 2.1.b) ordena cada dia e os próprios dias
+            foreach ($byDateAll as &$rows) {
+                usort($rows, fn($a,$b) => $a['ts']->getTimestamp() <=> $b['ts']->getTimestamp());
+            }
+            unset($rows);
+            ksort($byDateAll);
+
+            // 2.2) calcula prev_close de CADA dia (close do último minuto do dia anterior disponível)
+            $dates = array_keys($byDateAll);
+            $prevClose = []; // [date => prev_close]
+            for ($i = 1; $i < count($dates); $i++) {
+                $dPrev = $dates[$i-1];
+                $dCurr = $dates[$i];
+                $lastPrev = end($byDateAll[$dPrev]);
+                $prevClose[$dCurr] = (float) $lastPrev['close'];
+            }
+
+            // 2.3) monta os "candles diários sintéticos" APENAS para o período pedido
+            $rowsOut = [];
+            foreach ($byDateAll as $date => $rows) {
+                if ($date < $dataIni || $date > $dataFim) continue;
+
+                // open do dia = primeiro minuto; close do dia = último minuto; low do dia = menor mínima
+                $openDay  = $rows[0]['open'];
+                $closeDay = end($rows)['close'];
+                $lowDay   = min(array_column($rows, 'low'));
+
+                // prev_close do dia (pode não existir no 1º dia do payload)
+                $p0 = $prevClose[$date] ?? null;
+
+                // 2.4) detecta o PRIMEIRO HIT intraday (se houver p0)
+                $entry = null;
+                if ($p0 && $p0 > 0) {
+                    $gatilho = $p0 * (1 - $xPct/100.0);
+                    foreach ($rows as $m) {
+                        if ($m['low'] <= $gatilho) {
+                            $entry = round(min($gatilho, $m['low']), 2);
+                            break; // primeiro minuto que bate
+                        }
+                    }
+                }
+
+                $rowsOut[] = [
+                    'date'       => $date,
+                    'open'       => $openDay,
+                    'low'        => $lowDay,
+                    'close'      => $closeDay,
+                    'prev_close' => $p0,
+                    // campo interno para a simulate() saber se devemos computar retorno
+                    '_entry'     => $entry, // null = não bateu alvo no dia
+                ];
+            }
+
+            // garante ordenação por data
+            usort($rowsOut, fn($a,$b) => strcmp($a['date'], $b['date']));
+            return $rowsOut;
+        };
+
+        // ---------- 3) Métricas mantendo o mesmo formato de retorno ----------
+        $simulate = function(array $bars, float $xPct) {
+            $trades = [];
+
+            foreach ($bars as $c) {
+                $prev  = $c['prev_close'] ?? null;
+                $entry = $c['_entry'] ?? null; // definido no toBars()
+
+                // precisa ter prev_close válido e ter ocorrido "hit" no dia
+                if (!$prev || $prev <= 0 || !$entry) continue;
+
+                // Saída = fechamento do dia
+                $exit = round($c['close'], 2);
+                if ($exit <= 0) continue;
+
+                $ret = ($exit / $entry - 1.0) * 100.0;
+                $trades[] = $ret;
+            }
+
+            $total = count($trades);
+            $wins  = array_filter($trades, fn($r)=>$r>0);
+            $loss  = array_filter($trades, fn($r)=>$r<0);
+
+            $winRate  = $total ? count($wins)/$total*100.0 : 0.0;
+            $lossRate = $total ? count($loss)/$total*100.0 : 0.0;
+            $ganhoMax = $wins ? max($wins) : 0.0;
+            $perdaMax = $loss ? min($loss) : 0.0;
+            $ganhoMed = $wins ? array_sum($wins)/count($wins) : 0.0;
+
+            return [
+                'trades'       => $total,
+                'ganhos'       => count($wins),
+                'perdas'       => count($loss),
+                'ganhoPercent' => round($winRate, 2),
+                'perdaPercent' => round($lossRate, 2),
+                'ganhoMax'     => round($ganhoMax, 2),
+                'perdaMax'     => round($perdaMax, 2),
+                'ganhoMedio'   => round($ganhoMed, 2),
+            ];
+        };
+
+        // ---------- 4) Monta pacote de debug (mesmo formato que você já usava) ----------
+        $debug = [
+            'api_meta' => [
+                'usedRange'    => $resp['results'][0]['usedRange']    ?? null,
+                'usedInterval' => $resp['results'][0]['usedInterval'] ?? null,
+                'requestedAt'  => $resp['requestedAt'] ?? null,
+            ],
+            'resultados' => [],
+        ];
+
+        foreach ($resp['results'] as $it) {
+            $ticker    = $it['symbol'] ?? 'N/A';
+            $historico = $it['historicalDataPrice'] ?? [];
+
+            $bars = $toBars($historico, $dataIni, $dataFim);
+
+            $debug['resultados'][$ticker] = [
+                'info' => [
+                    'rows_api'   => count($historico), // minutos brutos recebidos
+                    'rows_valid' => count($bars),      // número de DIAS no período
+                ],
+                'metricas_prevclose' => $simulate($bars, $xPct),
+            ];
+        }
+
+        return $debug;
+    }
+
+
+
+
+//    public function testarDeltastats()
+//    {
+//        $tickers = ['FLRY3', 'ELET6'];
+//        $dataIni = Carbon::parse('2025-07-01')->startOfDay();
+//        $dataFim = Carbon::parse('2025-10-17')->endOfDay();
+//        $xPct    = 1.5; // %
+//        $token   = 'vcSsb1SF6CHPFQeDd2tK51';
+//
+//        // 1) Busca BATCH (múltiplos tickers de uma só vez)
+//        $resp = Http::get('https://brapi.dev/api/quote/' . implode(',', $tickers), [
+//            'token'    => $token,     // pode usar withToken() também
+//            'range'    => '1y',   // cobre nosso período
+//            'interval' => '1d',       // precisamos de OHLC diário
+//        ])->throw()->json();
+//
+//        // Função util para converter epoch -> data (BRT) e tratar linhas
+//        $mapBars = function(array $historical) use ($dataIni, $dataFim) {
+//            $rows = [];
+//            $skipped = 0;
+//
+//            foreach ($historical as $h) {
+//                // alguns retornos trazem um "registro fantasma" com open/low/high=0
+//                $open  = (float)($h['open']  ?? 0);
+//                $low   = (float)($h['low']   ?? 0);
+//                $close = (float)($h['close'] ?? 0);
+//
+//                // data da Brapi vem em epoch (UTC). Convertemos para BRT.
+//                // obs: usar ->setTimezone('America/Sao_Paulo') evita dia trocado.
+//                $dt = isset($h['date'])
+//                    ? Carbon::createFromTimestamp($h['date'], 'UTC')->setTimezone('America/Sao_Paulo')
+//                    : null;
+//
+//                // Filtros básicos de sanidade
+//                if (!$dt || $open <= 0 || $close <= 0) { $skipped++; continue; }
+//                if ($dt->lt($dataIni) || $dt->gt($dataFim)) { continue; }
+//
+//                $rows[] = [
+//                    'date'  => $dt->toDateString(),
+//                    'open'  => $open,
+//                    'low'   => $low,
+//                    'close' => $close,
+//                ];
+//            }
+//
+//            // garante ordenação crescente
+//            usort($rows, fn($a,$b) => strcmp($a['date'], $b['date']));
+//
+//            return [$rows, $skipped];
+//        };
+//
+//        // 2) Simulação Deltastats: entra se low <= open*(1-x), sai no close do MESMO dia
+//        $simular = function(array $bars, float $xPct) {
+//            $x = $xPct / 100.0;
+//            $trades = [];
+//
+//            foreach ($bars as $c) {
+//                $gatilho = $c['open'] * (1.0 - $x);
+//                if ($c['low'] <= $gatilho) {
+//                    $entry = $gatilho;
+//                    $exit  = $c['close'];
+//                    $ret   = ($exit / $entry - 1.0) * 100.0;
+//
+//                    $trades[] = [
+//                        'entradaData'  => $c['date'],
+//                        'entradaPreco' => $entry,
+//                        'saidaData'    => $c['date'],
+//                        'saidaPreco'   => $exit,
+//                        'retorno'      => $ret,
+//                    ];
+//                }
+//            }
+//
+//            $total = count($trades);
+//            if ($total === 0) {
+//                return [
+//                    'trades'            => 0,
+//                    'ganhos'            => 0,
+//                    'perdas'            => 0,
+//                    'ganhoPercent'      => 0.0,
+//                    'perdaPercent'      => 0.0,
+//                    'ganhoMax'          => 0.0,
+//                    'perdaMax'          => 0.0,
+//                    'ganhoMedio'        => 0.0,
+//                    'resultadoComposto' => 0.0,
+//                    'lista'             => [],
+//                ];
+//            }
+//
+//            $wins = array_filter($trades, fn($t) => $t['retorno'] > 0);
+//            $loss = array_filter($trades, fn($t) => $t['retorno'] < 0);
+//
+//            $ganhoPercent = array_sum(array_column($wins, 'retorno'));
+//            $perdaPercent = array_sum(array_column($loss, 'retorno'));
+//            $ganhoMax     = max(array_column($trades, 'retorno'));
+//            $perdaMax     = min(array_column($trades, 'retorno'));
+//            $ganhoMedio   = count($wins) ? ($ganhoPercent / count($wins)) : 0.0;
+//
+//            $resultadoComposto = (array_reduce(
+//                        $trades,
+//                        fn($acc, $t) => $acc * (1.0 + $t['retorno'] / 100.0),
+//                        1.0
+//                    ) - 1.0) * 100.0;
+//
+//            return [
+//                'trades'            => $total,
+//                'ganhos'            => count($wins),
+//                'perdas'            => count($loss),
+//                'ganhoPercent'      => round($ganhoPercent, 2),
+//                'perdaPercent'      => round($perdaPercent, 2),
+//                'ganhoMax'          => round($ganhoMax, 2),
+//                'perdaMax'          => round($perdaMax, 2),
+//                'ganhoMedio'        => round($ganhoMedio, 2),
+//                'resultadoComposto' => round($resultadoComposto, 2),
+//                'lista'             => $trades, // útil no breakpoint
+//            ];
+//        };
+//
+//        // 3) Monta o pacote de diagnóstico para debug
+//        $debug = [
+//            'params' => [
+//                'tickers'  => $tickers,
+//                'de'       => $dataIni->toDateString(),
+//                'ate'      => $dataFim->toDateString(),
+//                'variacao' => $xPct,
+//            ],
+//            'api_meta' => [
+//                'requestedAt'   => $resp['requestedAt'] ?? null,
+//                'usedRange'     => $resp['results'][0]['usedRange']    ?? null,
+//                'usedInterval'  => $resp['results'][0]['usedInterval'] ?? null,
+//            ],
+//            'resultados' => [],
+//        ];
+//
+//        foreach ($resp['results'] as $item) {
+//            $ticker    = $item['symbol'] ?? 'N/A';
+//            $historico = $item['historicalDataPrice'] ?? [];
+//            [$bars, $skipped] = $mapBars($historico);
+//
+//            $debug['resultados'][$ticker] = [
+//                'info' => [
+//                    'rows_total_api' => count($historico),
+//                    'rows_validas'   => count($bars),
+//                    'rows_skip'      => $skipped,
+//                    'primeira_data'  => $bars[0]['date']  ?? null,
+//                    'ultima_data'    => $bars ? end($bars)['date'] : null,
+//                ],
+//                'metricas' => $simular($bars, $xPct),
+//            ];
+//        }
+//
+//        // → Coloque um breakpoint aqui, ou use dd($debug);
+//        return $debug;
+//    }
+
     public function index()
     {
         $filtros = session('ultimo_filtro', [
